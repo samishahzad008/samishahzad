@@ -1,0 +1,8 @@
+{
+  "name": "Remix: Sales \u0026 Inventory Manager",
+  "description": "Complete store management app with sales dashboard, inventory stock tracking, bill invoice creation, date filters, and account settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
