@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.platform.LocalContext
 import com.example.data.BillWithItems
 import com.example.data.Product
 import com.example.ui.components.DateFilterChips
@@ -28,6 +29,7 @@ import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.RoseError
 import com.example.ui.viewmodel.BillViewModel
 import com.example.utils.DateUtils
+import com.example.utils.PrintUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +41,7 @@ fun BillScreen(
     storeAddress: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedDateFilter by viewModel.selectedDateFilter.collectAsState()
     val billsWithItems by viewModel.filteredBillsWithItems.collectAsState()
@@ -147,6 +150,16 @@ fun BillScreen(
                             billWithItems = item,
                             currencySymbol = currencySymbol,
                             onClick = { selectedInvoiceForPreview = item },
+                            onPrint = {
+                                PrintUtils.printBill(
+                                    context = context,
+                                    billWithItems = item,
+                                    currencySymbol = currencySymbol,
+                                    storeName = storeName,
+                                    storePhone = storePhone,
+                                    storeAddress = storeAddress
+                                )
+                            },
                             onDelete = { deletingInvoice = item }
                         )
                     }
@@ -211,6 +224,7 @@ fun BillListItemCard(
     billWithItems: BillWithItems,
     currencySymbol: String,
     onClick: () -> Unit,
+    onPrint: () -> Unit,
     onDelete: () -> Unit
 ) {
     val b = billWithItems.bill
@@ -258,7 +272,10 @@ fun BillListItemCard(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = EmeraldSuccess.copy(alpha = 0.15f)
@@ -268,6 +285,15 @@ fun BillListItemCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = EmeraldSuccess,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    IconButton(onClick = onPrint, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Print,
+                            contentDescription = "Print Bill",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
@@ -331,20 +357,13 @@ fun CreateBillDialog(
 
     var showProductPicker by remember { mutableStateOf(false) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
+    Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
-                .fillMaxWidth(0.95f)
+                .fillMaxWidth()
                 .fillMaxHeight(0.92f)
-                .imePadding()
         ) {
             Column(
                 modifier = Modifier
@@ -605,14 +624,9 @@ fun ProductPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
         title = { Text("Select Product from Stock") },
         text = {
-            Column(
-                modifier = Modifier
-                    .height(350.dp)
-                    .imePadding()
-            ) {
+            Column(modifier = Modifier.height(350.dp)) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
@@ -791,11 +805,41 @@ fun InvoicePreviewDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
+                val context = LocalContext.current
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Close Invoice")
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Close")
+                    }
+
+                    Button(
+                        onClick = {
+                            PrintUtils.printBill(
+                                context = context,
+                                billWithItems = billWithItems,
+                                currencySymbol = currencySymbol,
+                                storeName = storeName,
+                                storePhone = storePhone,
+                                storeAddress = storeAddress
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Print,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Print Bill")
+                    }
                 }
             }
         }

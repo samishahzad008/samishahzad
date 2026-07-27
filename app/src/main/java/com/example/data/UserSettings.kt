@@ -16,5 +16,10 @@ data class UserSettings(
     val isPinEnabled: Boolean = false,
     val securityPin: String = "1234",
     val securityQuestion: String = "What is your store's founding city?",
-    val securityAnswer: String = "Lahore"
+    val securityAnswer: String = "Lahore",
+    val activeUserId: String = "Admin",
+    val user1Name: String = "User ID 1",
+    val user2Name: String = "User ID 2",
+    val user3Name: String = "User ID 3",
+    val user4Name: String = "User ID 4"
 )

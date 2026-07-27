@@ -123,6 +123,9 @@ class SalesRepository(
                 val discount = if (index % 2 == 0) 50.0 else 0.0
                 val grandTotal = subtotal + tax - discount
 
+                val userList = listOf("Admin", "User 1", "User 2", "User 3", "User 4")
+                val assignedUser = userList[index % userList.size]
+
                 val bill = Bill(
                     billNumber = billNum,
                     customerName = if (index % 2 == 0) "Walk-in Customer" else "Customer #${100 + index}",
@@ -134,12 +137,18 @@ class SalesRepository(
                     discountAmount = discount,
                     grandTotal = grandTotal,
                     paymentMode = if (index % 3 == 0) "Card" else "Cash",
-                    status = "Paid"
+                    status = "Paid",
+                    createdBy = assignedUser
                 )
 
                 val bId = billDao.insertBill(bill).toInt()
                 billDao.insertBillItems(billItems.map { it.copy(billId = bId) })
             }
         }
+    }
+
+    suspend fun setActiveUser(userId: String) {
+        val current = userSettingsDao.getSettingsDirect() ?: UserSettings()
+        userSettingsDao.insertOrUpdateSettings(current.copy(activeUserId = userId))
     }
 }

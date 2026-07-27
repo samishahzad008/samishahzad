@@ -27,13 +27,15 @@ class BillViewModel(private val repository: SalesRepository) : ViewModel() {
     private val _customStartMs = MutableStateFlow<Long?>(null)
     private val _customEndMs = MutableStateFlow<Long?>(null)
 
+    val userSettings: StateFlow<UserSettings?> = repository.userSettings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val filteredBillsWithItems: StateFlow<List<BillWithItems>> = combine(
         repository.allBillsWithItems,
         _searchQuery,
         _selectedDateFilter,
-        _customStartMs,
-        _customEndMs
-    ) { bills, query, filter, startMs, endMs ->
+        combine(_customStartMs, _customEndMs) { start, end -> Pair(start, end) }
+    ) { bills, query, filter, (startMs, endMs) ->
         val range = DateUtils.getDateRange(filter, startMs, endMs)
         bills.filter { billWithItems ->
             val b = billWithItems.bill
@@ -172,6 +174,8 @@ class BillViewModel(private val repository: SalesRepository) : ViewModel() {
 
         val billNumber = _customBillNumber.value.ifBlank { "INV-${System.currentTimeMillis().toString().takeLast(6)}" }
 
+        val activeUser = userSettings.value?.activeUserId ?: "Admin"
+
         val bill = Bill(
             billNumber = billNumber,
             customerName = _customerName.value.ifBlank { "Walk-in Customer" },
@@ -183,7 +187,8 @@ class BillViewModel(private val repository: SalesRepository) : ViewModel() {
             discountAmount = discAmt,
             grandTotal = gTotal,
             paymentMode = _paymentMode.value,
-            status = "Paid"
+            status = "Paid",
+            createdBy = activeUser
         )
 
         val billItems = items.map {

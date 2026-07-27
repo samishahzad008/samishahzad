@@ -26,7 +26,10 @@ data class TopSellingItem(
 
 data class DashboardUiState(
     val totalRevenue: Double = 0.0,
+    val totalProfit: Double = 0.0,
+    val monthlySale: Double = 0.0,
     val totalBillsCount: Int = 0,
+    val totalStockQuantity: Int = 0,
     val totalItemsSold: Int = 0,
     val lowStockCount: Int = 0,
     val stockValue: Double = 0.0,
@@ -53,28 +56,55 @@ class DashboardViewModel(private val repository: SalesRepository) : ViewModel() 
         repository.allBillsWithItems,
         repository.allProducts,
         _selectedFilter,
-        _customStartMs,
-        _customEndMs
-    ) { billsWithItems, products, filter, customStart, customEnd ->
+        combine(_customStartMs, _customEndMs) { start, end -> Pair(start, end) }
+    ) { billsWithItems, products, filter, (customStart, customEnd) ->
 
         val range = DateUtils.getDateRange(filter, customStart, customEnd)
-        val filteredBills = billsWithItems.filter {
+        val dateFilteredBills = billsWithItems.filter {
             it.bill.dateTimestamp >= range.startMs && it.bill.dateTimestamp <= range.endMs
         }
 
-        val totalRevenue = filteredBills.sumOf { it.bill.grandTotal }
-        val totalBillsCount = filteredBills.size
-        val totalItemsSold = filteredBills.flatMap { it.items }.sumOf { it.quantity }
+        val productsMap = products.associateBy { it.id }
 
+        fun calcProfit(billList: List<BillWithItems>): Double {
+            return billList.flatMap { it.items }.sumOf { item ->
+                val product = productsMap[item.productId]
+                val costPrice = if (product != null && product.purchasePrice > 0.0) {
+                    product.purchasePrice * item.quantity
+                } else {
+                    item.totalPrice * 0.70
+                }
+                (item.totalPrice - costPrice).coerceAtLeast(0.0)
+            }
+        }
+
+        val totalRevenue = dateFilteredBills.sumOf { it.bill.grandTotal }
+        val totalBillsCount = dateFilteredBills.size
+        val totalItemsSold = dateFilteredBills.flatMap { it.items }.sumOf { it.quantity }
+        val totalProfit = calcProfit(dateFilteredBills)
+
+        // Calculate Monthly Sale (Current calendar month)
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val startOfMonth = cal.timeInMillis
+        val monthlyBills = billsWithItems.filter { it.bill.dateTimestamp >= startOfMonth }
+        val monthlySale = monthlyBills.sumOf { it.bill.grandTotal }
+
+        // All Stock Quantity & Value
+        val totalStockQuantity = products.sumOf { it.stockQuantity }
         val lowStockCount = products.count { it.stockQuantity <= it.minStockThreshold }
         val stockValue = products.sumOf { it.stockQuantity * it.salePrice }
 
         // Generate sales graph points
-        val graphPoints = calculateGraphPoints(filteredBills, range)
+        val graphPoints = calculateGraphPoints(dateFilteredBills, range)
 
         // Calculate top selling items
         val topItemsMap = mutableMapOf<String, Pair<Int, Double>>()
-        filteredBills.flatMap { it.items }.forEach { item ->
+        dateFilteredBills.flatMap { it.items }.forEach { item ->
             val existing = topItemsMap[item.productName] ?: Pair(0, 0.0)
             topItemsMap[item.productName] = Pair(
                 existing.first + item.quantity,
@@ -88,13 +118,16 @@ class DashboardViewModel(private val repository: SalesRepository) : ViewModel() 
 
         DashboardUiState(
             totalRevenue = totalRevenue,
+            totalProfit = totalProfit,
+            monthlySale = monthlySale,
             totalBillsCount = totalBillsCount,
+            totalStockQuantity = totalStockQuantity,
             totalItemsSold = totalItemsSold,
             lowStockCount = lowStockCount,
             stockValue = stockValue,
             graphPoints = graphPoints,
             topSellingItems = topSellingItems,
-            recentBills = filteredBills.take(5),
+            recentBills = dateFilteredBills.take(5),
             selectedFilter = filter,
             customStartMs = customStart,
             customEndMs = customEnd

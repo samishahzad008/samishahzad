@@ -652,7 +652,6 @@ fun AddEditProductDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
         title = {
             Text(if (product != null) "Edit Stock Item" else "Add New Stock Item")
         },
@@ -660,7 +659,6 @@ fun AddEditProductDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

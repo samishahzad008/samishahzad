@@ -323,13 +323,11 @@ fun AccountEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
         title = { Text("Account Management") },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -394,7 +392,7 @@ fun AccountEditDialog(
                     )
                 }
             ) {
-                Text("Save Profile")
+                Text("Save Settings")
             }
         },
         dismissButton = {
@@ -418,7 +416,6 @@ fun ForgotPasswordDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.LockReset, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -430,7 +427,6 @@ fun ForgotPasswordDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

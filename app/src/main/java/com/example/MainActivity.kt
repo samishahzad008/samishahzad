@@ -20,21 +20,6 @@ import com.example.ui.screens.*
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.*
 
-class SalesViewModelFactory(private val repository: SalesRepository) : androidx.lifecycle.ViewModelProvider.Factory {
-    @Suppress("UNCHECKED_CAST")
-    override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
-        return when {
-            modelClass.isAssignableFrom(MainViewModel::class.java) -> MainViewModel(repository) as T
-            modelClass.isAssignableFrom(DashboardViewModel::class.java) -> DashboardViewModel(repository) as T
-            modelClass.isAssignableFrom(InventoryViewModel::class.java) -> InventoryViewModel(repository) as T
-            modelClass.isAssignableFrom(BillViewModel::class.java) -> BillViewModel(repository) as T
-            modelClass.isAssignableFrom(ClosingSheetViewModel::class.java) -> ClosingSheetViewModel(repository) as T
-            modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(repository) as T
-            else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
 
@@ -48,13 +33,12 @@ class MainActivity : ComponentActivity() {
         repository = SalesRepository(db.productDao(), db.billDao(), db.userSettingsDao())
 
         setContent {
-            val factory = remember(repository) { SalesViewModelFactory(repository) }
-            val mainViewModel: MainViewModel = viewModel(factory = factory)
-            val dashboardViewModel: DashboardViewModel = viewModel(factory = factory)
-            val inventoryViewModel: InventoryViewModel = viewModel(factory = factory)
-            val billViewModel: BillViewModel = viewModel(factory = factory)
-            val closingSheetViewModel: ClosingSheetViewModel = viewModel(factory = factory)
-            val settingsViewModel: SettingsViewModel = viewModel(factory = factory)
+            val mainViewModel = remember { MainViewModel(repository) }
+            val dashboardViewModel = remember { DashboardViewModel(repository) }
+            val inventoryViewModel = remember { InventoryViewModel(repository) }
+            val billViewModel = remember { BillViewModel(repository) }
+            val closingSheetViewModel = remember { ClosingSheetViewModel(repository) }
+            val settingsViewModel = remember { SettingsViewModel(repository) }
 
             val isDarkTheme by mainViewModel.isDarkTheme.collectAsState()
             val selectedTab by mainViewModel.selectedTab.collectAsState()
@@ -81,9 +65,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } else {
                         Scaffold(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .imePadding(),
+                            modifier = Modifier.fillMaxSize(),
                             topBar = {
                                 CenterAlignedTopAppBar(
                                     title = {

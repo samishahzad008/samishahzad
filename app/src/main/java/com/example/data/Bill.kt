@@ -18,5 +18,6 @@ data class Bill(
     val grandTotal: Double = 0.0,
     val paymentMode: String = "Cash",
     val status: String = "Paid",
-    val notes: String = ""
+    val notes: String = "",
+    val createdBy: String = "Admin"
 )

@@ -64,7 +64,6 @@ fun ClosingSheetScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .imePadding()
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp)
@@ -472,7 +471,6 @@ fun ClosingSheetScreen(
     if (showHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showHistoryDialog = false },
-            properties = androidx.compose.ui.window.DialogProperties(decorFitsSystemWindows = false),
             title = {
                 Text(
                     text = "Saved Closing Sheets",
