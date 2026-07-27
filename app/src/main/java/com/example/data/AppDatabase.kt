@@ -6,14 +6,15 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [Product::class, Bill::class, BillItem::class, UserSettings::class],
-    version = 2,
+    entities = [Product::class, Bill::class, BillItem::class, UserSettings::class, Expense::class, Party::class, LedgerEntry::class],
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
     abstract fun billDao(): BillDao
     abstract fun userSettingsDao(): UserSettingsDao
+    abstract fun financeDao(): FinanceDao
 
     companion object {
         @Volatile

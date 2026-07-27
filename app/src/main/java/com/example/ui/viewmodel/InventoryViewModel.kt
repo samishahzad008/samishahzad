@@ -71,6 +71,33 @@ class InventoryViewModel(private val repository: SalesRepository) : ViewModel() 
         }
     }
 
+    fun bulkAddProducts(newProducts: List<Product>, updateExistingStock: Boolean = true) {
+        viewModelScope.launch {
+            val existingProducts = repository.allProducts.first()
+            val toInsert = mutableListOf<Product>()
+
+            for (newP in newProducts) {
+                val existing = existingProducts.find {
+                    (newP.sku.isNotBlank() && it.sku.equals(newP.sku, ignoreCase = true)) ||
+                    it.name.equals(newP.name, ignoreCase = true)
+                }
+                if (existing != null && updateExistingStock) {
+                    val updatedProduct = existing.copy(
+                        stockQuantity = existing.stockQuantity + newP.stockQuantity,
+                        salePrice = if (newP.salePrice > 0) newP.salePrice else existing.salePrice,
+                        purchasePrice = if (newP.purchasePrice > 0) newP.purchasePrice else existing.purchasePrice
+                    )
+                    repository.updateProduct(updatedProduct)
+                } else {
+                    toInsert.add(newP)
+                }
+            }
+            if (toInsert.isNotEmpty()) {
+                repository.insertProducts(toInsert)
+            }
+        }
+    }
+
     fun updateProduct(product: Product) {
         viewModelScope.launch {
             repository.updateProduct(product)

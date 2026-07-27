@@ -21,5 +21,6 @@ data class UserSettings(
     val user1Name: String = "User ID 1",
     val user2Name: String = "User ID 2",
     val user3Name: String = "User ID 3",
-    val user4Name: String = "User ID 4"
+    val user4Name: String = "User ID 4",
+    val branches: String = "Main Branch"
 )

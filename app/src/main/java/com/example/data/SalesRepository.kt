@@ -4,17 +4,36 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.util.Calendar
 
+import com.example.data.Party
+import com.example.data.Expense
+import com.example.data.LedgerEntry
+
 class SalesRepository(
     private val productDao: ProductDao,
     private val billDao: BillDao,
-    private val userSettingsDao: UserSettingsDao
+    private val userSettingsDao: UserSettingsDao,
+    private val financeDao: FinanceDao
 ) {
     val allProducts: Flow<List<Product>> = productDao.getAllProducts()
     val allBillsWithItems: Flow<List<BillWithItems>> = billDao.getAllBillsWithItems()
     val allBillItems: Flow<List<BillItem>> = billDao.getAllBillItems()
     val userSettings: Flow<UserSettings?> = userSettingsDao.getSettings()
 
+    val allExpenses: Flow<List<Expense>> = financeDao.getAllExpenses()
+
+    fun getPartiesByType(type: String): Flow<List<Party>> = financeDao.getPartiesByType(type)
+    suspend fun getPartyById(id: Int): Party? = financeDao.getPartyById(id)
+    suspend fun insertParty(party: Party): Long = financeDao.insertParty(party)
+    suspend fun updateParty(party: Party) = financeDao.updateParty(party)
+    
+    suspend fun insertExpense(expense: Expense) = financeDao.insertExpense(expense)
+    suspend fun deleteExpense(expense: Expense) = financeDao.deleteExpense(expense)
+
+    fun getLedgerForParty(partyId: Int): Flow<List<LedgerEntry>> = financeDao.getLedgerForParty(partyId)
+    suspend fun insertLedgerEntry(entry: LedgerEntry) = financeDao.insertLedgerEntry(entry)
+
     suspend fun insertProduct(product: Product): Long = productDao.insertProduct(product)
+    suspend fun insertProducts(products: List<Product>) = productDao.insertProducts(products)
     suspend fun updateProduct(product: Product) = productDao.updateProduct(product)
     suspend fun deleteProduct(product: Product) = productDao.deleteProduct(product)
     suspend fun adjustStock(productId: Int, delta: Int) = productDao.adjustStock(productId, delta)

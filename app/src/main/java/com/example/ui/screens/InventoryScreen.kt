@@ -84,6 +84,7 @@ fun InventoryScreen(
 
     var isFolderViewMode by remember { mutableStateOf(true) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showBulkPasteDialog by remember { mutableStateOf(false) }
     var editingProduct by remember { mutableStateOf<Product?>(null) }
     var deletingProduct by remember { mutableStateOf<Product?>(null) }
 
@@ -95,20 +96,43 @@ fun InventoryScreen(
     Scaffold(
         modifier = modifier,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    editingProduct = null
-                    showAddDialog = true
-                },
-                icon = { Icon(Icons.Default.Add, contentDescription = "Add Product") },
-                text = {
-                    Text(
-                        if (selectedCategory != "All") "Add to $selectedCategory" else "Add Stock Item"
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FloatingActionButton(
+                    onClick = { showBulkPasteDialog = true },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.ContentPaste, contentDescription = "Bulk Paste")
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Bulk Paste",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        editingProduct = null
+                        showAddDialog = true
+                    },
+                    icon = { Icon(Icons.Default.Add, contentDescription = "Add Product") },
+                    text = {
+                        Text(
+                            if (selectedCategory != "All") "Add to $selectedCategory" else "Add Item"
+                        )
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            }
         }
     ) { paddingValues ->
         Column(
@@ -471,6 +495,17 @@ fun InventoryScreen(
         )
     }
 
+    // Bulk Paste Dialog
+    if (showBulkPasteDialog) {
+        BulkPasteDialog(
+            defaultCategory = if (selectedCategory != "All") selectedCategory else "Grocery",
+            onDismiss = { showBulkPasteDialog = false },
+            onBulkImport = { products, updateExistingStock ->
+                viewModel.bulkAddProducts(products, updateExistingStock)
+            }
+        )
+    }
+
     // Delete Confirmation
     if (deletingProduct != null) {
         AlertDialog(
@@ -782,4 +817,248 @@ fun AddEditProductDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BulkPasteDialog(
+    defaultCategory: String,
+    onDismiss: () -> Unit,
+    onBulkImport: (products: List<Product>, updateExistingStock: Boolean) -> Unit
+) {
+    var pastedText by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(if (defaultCategory != "All") defaultCategory else "Grocery") }
+    var updateExistingStock by remember { mutableStateOf(true) }
+
+    val parsedProducts = remember(pastedText, selectedCategory) {
+        parseBulkItemsText(pastedText, selectedCategory)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentPaste,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Text("Bulk Paste Items / Stock")
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Paste multiple items (one per line). Supports CSV, Excel tabs, or comma-separated formats:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text("Supported Line Formats:", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                        Text("• Item Name, Sale Price, Stock", style = MaterialTheme.typography.bodySmall)
+                        Text("• Item Name, Category, Sale Price, Purchase Price, Stock, Barcode", style = MaterialTheme.typography.bodySmall)
+                        Text("• Item Name, Sale Price (Stock defaults to 1)", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+
+                Text("Default Category for items without category:", style = MaterialTheme.typography.labelMedium)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(PRESET_CATEGORIES) { cat ->
+                        FilterChip(
+                            selected = selectedCategory.equals(cat, ignoreCase = true),
+                            onClick = { selectedCategory = cat },
+                            label = { Text("${getCategoryEmoji(cat)} $cat") },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = pastedText,
+                    onValueChange = { pastedText = it },
+                    label = { Text("Paste Items Here...") },
+                    placeholder = {
+                        Text("Example:\nPepsi 1.5L, 180, 50\nLays Chips, Grocery, 60, 45, 100, 890123\nMineral Water 500ml, 50, 120")
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { updateExistingStock = !updateExistingStock }
+                ) {
+                    Checkbox(
+                        checked = updateExistingStock,
+                        onCheckedChange = { updateExistingStock = it }
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Add to existing stock if product already exists",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                if (parsedProducts.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "✅ Found ${parsedProducts.size} items ready to import:",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 100.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                items(parsedProducts) { p ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${p.name} [${p.category}]",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "Qty: ${p.stockQuantity} | Price: ${p.salePrice}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = parsedProducts.isNotEmpty(),
+                onClick = {
+                    onBulkImport(parsedProducts, updateExistingStock)
+                    onDismiss()
+                }
+            ) {
+                Text("Import ${parsedProducts.size} Items")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+fun parseBulkItemsText(text: String, defaultCategory: String): List<Product> {
+    if (text.isBlank()) return emptyList()
+
+    val result = mutableListOf<Product>()
+    val lines = text.split("\n")
+
+    for (rawLine in lines) {
+        val line = rawLine.trim()
+        if (line.isBlank() || line.startsWith("#") || line.startsWith("//")) continue
+
+        val delimiter = when {
+            line.contains("\t") -> "\t"
+            line.contains("|") -> "|"
+            else -> ","
+        }
+        val parts = line.split(delimiter).map { it.trim() }
+
+        if (parts.isEmpty() || parts[0].isBlank()) continue
+
+        val name = parts[0]
+        var category = defaultCategory
+        var salePrice = 0.0
+        var purchasePrice = 0.0
+        var stock = 0
+        var sku = ""
+
+        when (parts.size) {
+            1 -> {
+                stock = 1
+            }
+            2 -> {
+                salePrice = parts[1].toDoubleOrNull() ?: 0.0
+                stock = 1
+            }
+            3 -> {
+                salePrice = parts[1].toDoubleOrNull() ?: 0.0
+                stock = parts[2].toIntOrNull() ?: 0
+            }
+            4 -> {
+                salePrice = parts[1].toDoubleOrNull() ?: 0.0
+                purchasePrice = parts[2].toDoubleOrNull() ?: 0.0
+                stock = parts[3].toIntOrNull() ?: 0
+            }
+            5 -> {
+                if (parts[1].toDoubleOrNull() == null) {
+                    category = parts[1].ifBlank { defaultCategory }
+                    salePrice = parts[2].toDoubleOrNull() ?: 0.0
+                    purchasePrice = parts[3].toDoubleOrNull() ?: 0.0
+                    stock = parts[4].toIntOrNull() ?: 0
+                } else {
+                    salePrice = parts[1].toDoubleOrNull() ?: 0.0
+                    purchasePrice = parts[2].toDoubleOrNull() ?: 0.0
+                    stock = parts[3].toIntOrNull() ?: 0
+                    sku = parts[4]
+                }
+            }
+            else -> {
+                category = if (parts[1].toDoubleOrNull() == null) parts[1].ifBlank { defaultCategory } else defaultCategory
+                salePrice = parts[2].toDoubleOrNull() ?: parts[1].toDoubleOrNull() ?: 0.0
+                purchasePrice = parts[3].toDoubleOrNull() ?: 0.0
+                stock = parts[4].toIntOrNull() ?: parts[3].toIntOrNull() ?: 0
+                sku = parts[5]
+            }
+        }
+
+        result.add(
+            Product(
+                name = name,
+                category = category.ifBlank { defaultCategory },
+                sku = sku,
+                purchasePrice = purchasePrice,
+                salePrice = salePrice,
+                stockQuantity = stock,
+                unit = "Pcs",
+                minStockThreshold = 5
+            )
+        )
+    }
+
+    return result
 }

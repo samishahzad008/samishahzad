@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +37,7 @@ fun SettingsScreen(
     val securityMessage by viewModel.securityMessage.collectAsState()
 
     var showAccountEditDialog by remember { mutableStateOf(false) }
+    var showCashierSwitchDialog by remember { mutableStateOf(false) }
 
     val settings = userSettings ?: UserSettings()
 
@@ -169,6 +171,20 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     ListItem(
+                        headlineContent = { Text("Active Cashier: ${settings.activeUserId}") },
+                        supportingContent = { Text("Switch active POS user") },
+                        leadingContent = { Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)),
+                        trailingContent = {
+                            Button(onClick = { showCashierSwitchDialog = true }) {
+                                Text("Switch")
+                            }
+                        }
+                    )
+                    
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    ListItem(
                         headlineContent = { Text("Edit Store & Owner Profile") },
                         supportingContent = { Text("Update business name, phone, email, currency") },
                         leadingContent = { Icon(Icons.Default.ManageAccounts, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -283,6 +299,42 @@ fun SettingsScreen(
         )
     }
 
+    if (showCashierSwitchDialog) {
+        AlertDialog(
+            onDismissRequest = { showCashierSwitchDialog = false },
+            title = { Text("Switch Active Cashier") },
+            text = {
+                val options = listOf("Admin", settings.user1Name, settings.user2Name).filter { it.isNotBlank() }
+                Column {
+                    options.forEach { user ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.updateUserSettings(settings.copy(activeUserId = user))
+                                    showCashierSwitchDialog = false
+                                }
+                                .padding(vertical = 12.dp)
+                        ) {
+                            RadioButton(
+                                selected = settings.activeUserId == user,
+                                onClick = null
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(user, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCashierSwitchDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
     // Forgot Password / Reset PIN Dialog Flow
     if (securityStep == SecurityStep.FORGOT_PASSWORD_VERIFY) {
         ForgotPasswordDialog(
@@ -320,61 +372,108 @@ fun AccountEditDialog(
     var phone by remember { mutableStateOf(currentSettings.phone) }
     var email by remember { mutableStateOf(currentSettings.email) }
     var address by remember { mutableStateOf(currentSettings.address) }
+    var branches by remember { mutableStateOf(currentSettings.branches) }
+    
+    var u1 by remember { mutableStateOf(currentSettings.user1Name) }
+    var u2 by remember { mutableStateOf(currentSettings.user2Name) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Account Management") },
         text = {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = storeName,
-                    onValueChange = { storeName = it },
-                    label = { Text("Store Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = ownerName,
-                    onValueChange = { ownerName = it },
-                    label = { Text("Owner / Manager Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
                     OutlinedTextField(
-                        value = currencySymbol,
-                        onValueChange = { currencySymbol = it },
-                        label = { Text("Currency (Rs./$/₹)") },
+                        value = storeName,
+                        onValueChange = { storeName = it },
+                        label = { Text("Store Name") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Phone") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email Address") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("Store Address") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                item {
+                    OutlinedTextField(
+                        value = ownerName,
+                        onValueChange = { ownerName = it },
+                        label = { Text("Owner / Manager Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        value = branches,
+                        onValueChange = { branches = it },
+                        label = { Text("Store Branches (Comma separated)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = currencySymbol,
+                            onValueChange = { currencySymbol = it },
+                            label = { Text("Currency (Rs./$/₹)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it },
+                            label = { Text("Phone") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                item {
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email Address") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        label = { Text("Store Address") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    Text(
+                        text = "Cashier Accounts (Logins):",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = u1,
+                            onValueChange = { u1 = it },
+                            label = { Text("Cashier 1 Name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = u2,
+                            onValueChange = { u2 = it },
+                            label = { Text("Cashier 2 Name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -387,7 +486,10 @@ fun AccountEditDialog(
                             currencySymbol = currencySymbol,
                             phone = phone,
                             email = email,
-                            address = address
+                            address = address,
+                            branches = branches,
+                            user1Name = u1,
+                            user2Name = u2
                         )
                     )
                 }

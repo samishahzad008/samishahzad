@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val db = AppDatabase.getDatabase(applicationContext)
-        repository = SalesRepository(db.productDao(), db.billDao(), db.userSettingsDao())
+        repository = SalesRepository(db.productDao(), db.billDao(), db.userSettingsDao(), db.financeDao())
 
         setContent {
             val mainViewModel = remember { MainViewModel(repository) }
@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
             val inventoryViewModel = remember { InventoryViewModel(repository) }
             val billViewModel = remember { BillViewModel(repository) }
             val closingSheetViewModel = remember { ClosingSheetViewModel(repository) }
+            val financeViewModel = remember { FinanceViewModel(repository) }
             val settingsViewModel = remember { SettingsViewModel(repository) }
 
             val isDarkTheme by mainViewModel.isDarkTheme.collectAsState()
@@ -83,7 +84,7 @@ class MainActivity : ComponentActivity() {
                                                 text = when (selectedTab) {
                                                     AppTab.DASHBOARD -> "Sales Dashboard"
                                                     AppTab.BILLS -> "Bills & Invoices"
-                                                    AppTab.CLOSING -> "Daily Closing Sheet"
+                                                    AppTab.CLOSING -> "Finance, Ledgers & Closing"
                                                     AppTab.INVENTORY -> "Stock & Category Folders"
                                                     AppTab.SETTINGS -> "Settings & Account"
                                                 },
@@ -116,8 +117,8 @@ class MainActivity : ComponentActivity() {
                                     NavigationBarItem(
                                         selected = selectedTab == AppTab.CLOSING,
                                         onClick = { mainViewModel.selectTab(AppTab.CLOSING) },
-                                        icon = { Icon(Icons.Default.Payments, contentDescription = "Closing Sheet") },
-                                        label = { Text("Closing") }
+                                        icon = { Icon(Icons.Default.Payments, contentDescription = "Finance") },
+                                        label = { Text("Finance") }
                                     )
                                     NavigationBarItem(
                                         selected = selectedTab == AppTab.INVENTORY,
@@ -158,8 +159,9 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                     AppTab.CLOSING -> {
-                                        ClosingSheetScreen(
-                                            viewModel = closingSheetViewModel,
+                                        FinanceScreen(
+                                            closingSheetViewModel = closingSheetViewModel,
+                                            financeViewModel = financeViewModel,
                                             currencySymbol = currency
                                         )
                                     }
